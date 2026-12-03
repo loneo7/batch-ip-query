@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>批量IP查询工具 - IP归属地查询 IP延迟测试 住宅IP机房IP识别 代理IP批量检测</title>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; margin: 0; background: #f4f6f8; color: #222; }
+  .wrap { max-width: 1020px; margin: 0 auto; padding: 20px 16px 60px; }
+  h1 { font-size: 20px; margin: 6px 0 4px; }
+  .sub { color: #666; font-size: 13px; line-height: 1.7; margin: 0 0 16px; }
+  .card { background: #fff; border-radius: 12px; padding: 16px; box-shadow: 0 1px 4px rgba(0,0,0,.08); margin-bottom: 14px; }
+  textarea { width: 100%; min-height: 110px; border: 1px solid #ccc; border-radius: 8px; padding: 10px; font-size: 14px; line-height: 1.6; resize: vertical; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; align-items: center; }
+  button { border: 0; border-radius: 8px; padding: 10px 18px; font-size: 14px; cursor: pointer; }
+  .primary { background: #1677ff; color: #fff; }
+  .ghost { background: #eef1f4; color: #333; }
+  button:disabled { opacity: .5; cursor: default; }
+  .progress { font-size: 13px; color: #555; }
+  .chk { font-size: 13px; color: #333; display: inline-flex; align-items: center; gap: 4px; }
+  .tscroll { overflow-x: auto; }
+  table { width: 100%; min-width: 760px; border-collapse: collapse; font-size: 13px; }
+  th, td { border-bottom: 1px solid #eee; padding: 8px 6px; text-align: left; vertical-align: top; }
+  th { color: #666; font-weight: 600; white-space: nowrap; }
+  td.ipcell { white-space: nowrap; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12.5px; }
+  td.lat { white-space: nowrap; }
+  .tag { display: inline-block; padding: 1px 8px; border-radius: 20px; font-size: 12px; white-space: nowrap; }
+  .t-home { background: #e6f7e6; color: #1d7a1d; }
+  .t-host { background: #fff1e6; color: #b25e09; }
+  .t-mobile { background: #e6f0ff; color: #2456c8; }
+  .t-fail { background: #f0f0f0; color: #777; }
+  .empty { color: #999; font-size: 13px; padding: 18px 4px; text-align: center; }
+  .note { font-size: 12px; color: #888; line-height: 1.8; }
+  .err { color: #c02727; font-size: 13px; }
+
+  /* ---------- 授权门 ---------- */
+  #gate { max-width: 520px; margin: 8vh auto 0; padding: 0 16px; }
+  #gate .card { text-align: center; }
+  #gate h2 { margin: 4px 0 6px; font-size: 20px; }
+  #gate .hint { color: #666; font-size: 13px; line-height: 1.7; margin: 0 0 12px; }
+  #gate input { width: 100%; border: 1px solid #ccc; border-radius: 8px; padding: 12px; font-size: 16px; text-align: center; letter-spacing: 1px; text-transform: uppercase; }
+  #gate input.err { border-color: #c02727; }
+  .gate-err { display: none; color: #c02727; font-size: 13.5px; font-weight: 600; margin: 10px 0 0; }
+  .gate-err.show { display: block; }
+  #gate .primary { width: 100%; margin-top: 14px; padding: 12px; font-size: 15.5px; }
+  .gate-fine { text-align: center; color: #999; font-size: 12px; margin-top: 12px; }
+  #app { display: none; }
+  #app.on { display: block; }
+  #gate.off { display: none; }
+</style>
+</head>
+<body>
+
+<section id="gate" aria-label="授权验证">
+  <div class="card">
+    <h2>输入授权码</h2>
+    <p class="hint">授权码格式为 IP-XXXX-XXXX-XXXX。激活一次后，本设备下次打开免输入。</p>
+    <form id="gateForm" novalidate>
+      <input id="codeInput" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="IP-XXXX-XXXX-XXXX" maxlength="20" />
+      <p class="gate-err" id="gateErr" role="alert">授权码不正确</p>
+      <button class="primary" type="submit" id="activateBtn">激活并进入</button>
+    </form>
+  </div>
+  <p class="gate-fine">批量IP查询工具 · 购买/补码联系 a7758658a@gmail.com</p>
+</section>
+<main id="app">
+<div class="wrap">
+  <h1>批量 IP 查询</h1>
+  <p class="sub">粘贴一批 IP，一张表出中文国家、地区城市、运营商、ASN、类型和<b>国内延迟</b>（从国内节点真实 ping）。不限制 20 个，查完可导出 CSV。单个 IP 想看风控值细项，仍用 <b>ping0.cc</b> 逐个查。</p>
+
+  <div class="card">
+    <textarea id="input" placeholder="每行一个 IP，也支持逗号、空格分隔，例如：&#10;1.2.3.4&#10;5.6.7.8, 9.10.11.12"></textarea>
+    <div class="row">
+      <button class="primary" id="runBtn" onclick="startQuery()">开始查询</button>
+      <button class="ghost" id="stopBtn" onclick="stopQuery()" disabled>停止</button>
+      <button class="ghost" onclick="exportCSV()">导出 CSV</button>
+      <button class="ghost" onclick="clearAll()">清空</button>
+      <label class="chk"><input type="checkbox" id="latChk" checked> 测延迟（每个 IP 多几秒）</label>
+      <span class="progress" id="progress"></span>
+    </div>
+    <p class="note">归属数据：ipwho.is（备用 ipapi.co）；延迟：Globalping 全球探针网络，从国内 3 个节点对目标 IP 发真实 ICMP ping，取最快节点的平均值，括号里是探针城市。类型判定是启发式参考：运营商名称命中云厂商/机房关键词 = 机房/云主机，命中移动关键词 = 移动网络，都不命中 = 疑似住宅宽带；没有代理/VPN 专门标记，精查仍用 ping0.cc。城市名除常见城市外保留英文原名（地名无权威译名时不硬译）。</p>
+    <p class="err" id="err"></p>
+  </div>
+
+  <div class="card">
+    <div class="tscroll">
+    <table>
+      <thead><tr><th>IP</th><th>国家</th><th>地区 / 城市</th><th>ISP / 运营商</th><th>ASN</th><th>类型（参考）</th><th>国内延迟</th><th>状态</th></tr></thead>
+      <tbody id="tbody"><tr><td colspan="8" class="empty">还没有查询结果</td></tr></tbody>
+    </table>
+    </div>
+  </div>
+</div>
+
+<script>
+let stopping = false;
+let results = [];
+
+const COUNTRY_ZH = {"JP":"日本","US":"美国","CN":"中国","HK":"香港","TW":"台湾","KR":"韩国","SG":"新加坡","GB":"英国","DE":"德国","FR":"法国","NL":"荷兰","CA":"加拿大","AU":"澳大利亚","IN":"印度","RU":"俄罗斯","BR":"巴西","IT":"意大利","ES":"西班牙","SE":"瑞典","CH":"瑞士","NO":"挪威","DK":"丹麦","FI":"芬兰","PL":"波兰","TR":"土耳其","ID":"印度尼西亚","TH":"泰国","VN":"越南","MY":"马来西亚","PH":"菲律宾","AE":"阿联酋","SA":"沙特阿拉伯","IL":"以色列","ZA":"南非","MX":"墨西哥","AR":"阿根廷","CL":"智利","CO":"哥伦比亚","PE":"秘鲁","NZ":"新西兰","IE":"爱尔兰","AT":"奥地利","BE":"比利时","CZ":"捷克","PT":"葡萄牙","GR":"希腊","HU":"匈牙利","RO":"罗马尼亚","UA":"乌克兰","EG":"埃及","NG":"尼日利亚","KE":"肯尼亚","PK":"巴基斯坦","BD":"孟加拉国","LK":"斯里兰卡","MM":"缅甸","KH":"柬埔寨","LA":"老挝","NP":"尼泊尔","KZ":"哈萨克斯坦","UZ":"乌兹别克斯坦","IR":"伊朗","IQ":"伊拉克","QA":"卡塔尔","KW":"科威特","OM":"阿曼","JO":"约旦","LB":"黎巴嫩","IS":"冰岛","EE":"爱沙尼亚","LV":"拉脱维亚","LT":"立陶宛","SK":"斯洛伐克","SI":"斯洛文尼亚","HR":"克罗地亚","RS":"塞尔维亚","BG":"保加利亚","BY":"白俄罗斯","MD":"摩尔多瓦","GE":"格鲁吉亚","AM":"亚美尼亚","AZ":"阿塞拜疆","MN":"蒙古","CL":"智利","UY":"乌拉圭","PY":"巴拉圭","BO":"玻利维亚","EC":"厄瓜多尔","VE":"委内瑞拉","CU":"古巴","DO":"多米尼加","GT":"危地马拉","PA":"巴拿马","CR":"哥斯达黎加","MA":"摩洛哥","DZ":"阿尔及利亚","TN":"突尼斯","GH":"加纳","TZ":"坦桑尼亚","UG":"乌干达","AO":"安哥拉","MZ":"莫桑比克","ET":"埃塞俄比亚","SD":"苏丹","LY":"利比亚","FJ":"斐济","PG":"巴布亚新几内亚"};
+const CITY_ZH = {"Tokyo":"东京","Osaka":"大阪","Kyoto":"京都","Nagoya":"名古屋","Fukuoka":"福冈","Sapporo":"札幌","Yokohama":"横滨","Kobe":"神户","Sendai":"仙台","Hiroshima":"广岛","Seoul":"首尔","Busan":"釜山","Incheon":"仁川","Singapore":"新加坡","Hong Kong":"香港","Taipei":"台北","Taichung":"台中","Kaohsiung":"高雄","Beijing":"北京","Shanghai":"上海","Guangzhou":"广州","Shenzhen":"深圳","Chengdu":"成都","Hangzhou":"杭州","Nanjing":"南京","Wuhan":"武汉","Xian":"西安","Xi'an":"西安","Chongqing":"重庆","Tianjin":"天津","Qingdao":"青岛","Xiamen":"厦门","Zhengzhou":"郑州","Changsha":"长沙","Shenyang":"沈阳","Dalian":"大连","Fuzhou":"福州","Kunming":"昆明","Lanzhou":"兰州","Urumqi":"乌鲁木齐","Hohhot":"呼和浩特","Nanning":"南宁","Guiyang":"贵阳","Taiyuan":"太原","Shijiazhuang":"石家庄","Jinan":"济南","Hefei":"合肥","Nanchang":"南昌","Suzhou":"苏州","Ningbo":"宁波","Wuxi":"无锡","Dongguan":"东莞","Foshan":"佛山","Los Angeles":"洛杉矶","New York":"纽约","San Jose":"圣何塞","San Francisco":"旧金山","Seattle":"西雅图","Chicago":"芝加哥","Dallas":"达拉斯","Ashburn":"阿什本","Atlanta":"亚特兰大","Miami":"迈阿密","Denver":"丹佛","Phoenix":"凤凰城","Las Vegas":"拉斯维加斯","Toronto":"多伦多","Vancouver":"温哥华","Montreal":"蒙特利尔","London":"伦敦","Frankfurt":"法兰克福","Amsterdam":"阿姆斯特丹","Paris":"巴黎","Madrid":"马德里","Milan":"米兰","Stockholm":"斯德哥尔摩","Zurich":"苏黎世","Vienna":"维也纳","Warsaw":"华沙","Dublin":"都柏林","Sydney":"悉尼","Melbourne":"墨尔本","Brisbane":"布里斯班","Perth":"珀斯","Auckland":"奥克兰","Mumbai":"孟买","Delhi":"德里","New Delhi":"新德里","Bangalore":"班加罗尔","Chennai":"金奈","Hyderabad":"海得拉巴","Jakarta":"雅加达","Bangkok":"曼谷","Hanoi":"河内","Ho Chi Minh City":"胡志明市","Kuala Lumpur":"吉隆坡","Manila":"马尼拉","Dubai":"迪拜","Istanbul":"伊斯坦布尔","Moscow":"莫斯科","Saint Petersburg":"圣彼得堡","Sao Paulo":"圣保罗","Buenos Aires":"布宜诺斯艾利斯","Santiago":"圣地亚哥","Lima":"利马","Mexico City":"墨西哥城","Johannesburg":"约翰内斯堡","Lagos":"拉各斯","Cairo":"开罗","Tel Aviv":"特拉维夫","Riyadh":"利雅得","Doha":"多哈"};
+
+function zhCity(s) { return CITY_ZH[s] ? CITY_ZH[s] + "（" + s + "）" : s; }
+
+function parseIPs(text) {
+  const raw = text.split(/[\s,;，；、]+/).map(s => s.trim()).filter(Boolean);
+  const seen = new Set(); const out = [];
+  for (const ip of raw) {
+    if (!/^(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}$/.test(ip)) continue;
+    if (!seen.has(ip)) { seen.add(ip); out.push(ip); }
+  }
+  return out;
+}
+
+const HOST_KEYS = ["amazon", "aws", "google", "microsoft", "azure", "digitalocean", "ovh", "hetzner", "linode", "vultr", "alibaba", "aliyun", "tencent", "huawei", "cloudflare", "oracle", "leaseweb", "contabo", "datacamp", "m247", "choopa", "akamai", "zenlayer", "ucloud", "hosting", "data center", "datacenter", "datacentre", "云计算", "数据中心", "机房"];
+const MOBILE_KEYS = ["mobile", "wireless", "cellular", "中国移动", "移动通信", "cmcc"];
+
+function typeOf(isp, org) {
+  const s = ((isp || "") + " " + (org || "")).toLowerCase();
+  for (const k of HOST_KEYS) if (s.includes(k)) return ["机房 / 云主机", "t-host"];
+  for (const k of MOBILE_KEYS) if (s.includes(k)) return ["移动网络", "t-mobile"];
+  return ["疑似住宅宽带", "t-home"];
+}
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+async function queryInfo(ip) {
+  try {
+    const res = await fetch("https://ipwho.is/" + ip);
+    const d = await res.json();
+    if (d && d.success) {
+      const c = d.connection || {};
+      const t = typeOf(c.isp, c.org);
+      const region = d.region || "", city = d.city || "";
+      const place = (region && city && region !== city) ? zhCity(region) + " · " + zhCity(city) : zhCity(city || region || "-");
+      return { ip, country: (COUNTRY_ZH[d.country_code] || d.country || "-"), place, isp: c.isp || c.org || "-", as: c.asn ? "AS" + c.asn : "-", type: t[0], cls: t[1], status: "成功" };
+    }
+  } catch (e) { /* 备用源 */ }
+  try {
+    const res = await fetch("https://ipapi.co/" + ip + "/json/");
+    const d = await res.json();
+    if (d && !d.error) {
+      const t = typeOf(d.org, d.org);
+      const region = d.region || "", city = d.city || "";
+      const place = (region && city && region !== city) ? zhCity(region) + " · " + zhCity(city) : zhCity(city || region || "-");
+      return { ip, country: (COUNTRY_ZH[d.country_code] || d.country_name || "-"), place, isp: d.org || "-", as: d.asn || "-", type: t[0], cls: t[1], status: "成功（备用源）" };
+    }
+  } catch (e) { /* 失败 */ }
+  return null;
+}
+
+async function queryLatency(ip) {
+  try {
+    const res = await fetch("https://api.globalping.io/v1/measurements", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ type: "ping", target: ip, locations: [{ country: "CN" }], limit: 3, measurementOptions: { packets: 3 } })
+    });
+    const created = await res.json();
+    if (!created.id) return "测不了";
+    for (let i = 0; i < 10; i++) {
+      await sleep(2500);
+      if (stopping) return "已停止";
+      const r = await fetch("https://api.globalping.io/v1/measurements/" + created.id);
+      const d = await r.json();
+      if (d.status === "finished") {
+        let best = null;
+        for (const item of (d.results || [])) {
+          const st = item.result && item.result.stats;
+          if (st && typeof st.avg === "number" && st.loss < 100) {
+            if (!best || st.avg < best.avg) best = { avg: st.avg, city: (item.probe && item.probe.city) || "" };
+          }
+        }
+        if (!best) return "超时（禁 ping 或不可达）";
+        return Math.round(best.avg) + " ms（" + (CITY_ZH[best.city] || best.city || "国内节点") + "）";
+      }
+    }
+    return "超时";
+  } catch (e) {
+    return "测不了";
+  }
+}
+
+async function startQuery() {
+  const ips = parseIPs(document.getElementById("input").value);
+  const errEl = document.getElementById("err");
+  errEl.textContent = "";
+  if (!ips.length) { errEl.textContent = "先粘贴至少一个合法的 IPv4 地址。"; return; }
+  const wantLat = document.getElementById("latChk").checked;
+  stopping = false;
+  document.getElementById("runBtn").disabled = true;
+  document.getElementById("stopBtn").disabled = false;
+  results = [];
+  const tbody = document.getElementById("tbody");
+  tbody.innerHTML = "";
+  let done = 0, failed = 0;
+  for (const ip of ips) {
+    if (stopping) break;
+    document.getElementById("progress").textContent = "正在查 " + (done + 1) + " / " + ips.length + "（失败 " + failed + "）";
+    let row = await queryInfo(ip);
+    if (!row) {
+      failed++;
+      row = { ip, country: "-", place: "-", isp: "-", as: "-", type: "查不到", cls: "t-fail", lat: "-", status: "失败" };
+    } else {
+      row.lat = wantLat ? "测速中…" : "未测";
+    }
+    results.push(row);
+    const tr = document.createElement("tr");
+    tr.innerHTML = "<td class='ipcell'>" + row.ip + "</td><td>" + row.country + "</td><td>" + row.place + "</td><td>" + row.isp + "</td><td>" + row.as + "</td><td><span class='tag " + row.cls + "'>" + row.type + "</span></td><td class='lat'>" + row.lat + "</td><td>" + row.status + "</td>";
+    tbody.appendChild(tr);
+    if (wantLat && row.status !== "失败") {
+      row.lat = await queryLatency(ip);
+      tr.children[6].textContent = row.lat;
+    }
+    done++;
+    if (done < ips.length && !stopping) await sleep(300);
+  }
+  document.getElementById("progress").textContent = stopping ? "已停止：完成 " + done + " / " + ips.length + "，失败 " + failed + " 个。" : "完成：共 " + ips.length + " 个，失败 " + failed + " 个。";
+  document.getElementById("runBtn").disabled = false;
+  document.getElementById("stopBtn").disabled = true;
+}
+
+function stopQuery() { stopping = true; }
+
+function exportCSV() {
+  if (!results.length) { document.getElementById("err").textContent = "没有可导出的结果，先查询。"; return; }
+  const head = ["IP", "国家", "地区/城市", "ISP/运营商", "ASN", "类型", "国内延迟", "状态"];
+  const lines = [head.join(",")].concat(results.map(r =>
+    [r.ip, r.country, r.place, r.isp, r.as, r.type, r.lat || "-", r.status].map(v => '"' + String(v).replace(/"/g, '""') + '"').join(",")));
+  const blob = new Blob(["\ufeff" + lines.join("\n")], { type: "text/csv;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "ip批量查询结果.csv";
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+function clearAll() {
+  document.getElementById("input").value = "";
+  document.getElementById("tbody").innerHTML = '<tr><td colspan="8" class="empty">还没有查询结果</td></tr>';
+  document.getElementById("progress").textContent = "";
+  document.getElementById("err").textContent = "";
+  results = [];
+}
+</script>
+</main>
+
+<script>
+"use strict";
+/* ================= 授权码哈希表（SHA-256） ================= */
+var VALID_HASHES = ["e5a6e379a122f924b9fbf98a059719f4635e4f7d35c27a156091a2f46fd39f93", "0dfa5107b57973ad5e20f7d6c9cf4128129f47a2dd5e2eba9d37c21f1a8055ba", "cdf56ed30fb449d0a0a215a11091f7b4c3eeb8513a4ae7b61eb59b9c826a32b6", "1cb508e56e547111fe6e8dd091796289673526cdcf8e2055e43c7109204c4f64", "27150784afda94ff0d157cec4d1feb0e30fa343145aed7bc157cacfe1e9441bc", "3c85d458b7f311a0c3312931a901c622981afdf584a38521c6b0981508e21cb6", "084917f5fc4a8a325f83460e32d4bf1696457619cae053331c32e9bc2ccdc618", "1487259c1cc9b5fdd5002433505584afaa021e13c199e625ede1f7ed3fa66f8d", "3bc3686292e393554ac9fa69f5204a31fd3146d258817cb1d7dcc2078637dfb2", "1bcb17c204ffcecb40cadbcd43ee2125d406102c2fcbac1662da635e90af787a", "9ed7e6c1cb8e148f5f8fb0609df609aac54edde05e4389b0c84fb375a633b7fa", "eda61b495a241104441e09a05454c54517d9dc2bf94279d418d79033027bf7cc", "af3c1a489edd653490acabacf205f29e4688005d76726d5266a2d1a417a94466", "115363eb6bc3961679837b7d6742e15f854fbc04dd033c4ccaa9317277d7a3a9", "c234d06f920ddf709a91d2f7f18afeef26b74d3ce3d8f6edd9f19dcc1c886a22", "0516deae631de005582341e3cccdf6b0fb03d43aae73f40183d7c686ce44f2b1", "54719510540f8f2c3fd4df247107678b26268a88be04d0289bb47019c10633f0", "bc8d63c89f787ff873dbef8d4e09bbf2ab5f4d9ac394101c8f092829847e9a4b", "716df67aeb53fe5c447a05237912dd3e178bb6ae1df75e50976a1edcbe67a02f", "278ac46917b3659c025a4734ecf4771b6f953b9752b82016bbd6899a1041862e", "d1f0edb3ff36ef6a6907bf429a7270d8784b00035134b32d05a91b8fd36c7bf7", "9a5c4988b5892823e60dbea80309cc80551145e184c11e17be52873584398f7f", "4b25332e3b1c6c1d195ff61e9c8f9703e75ceeeac4c91129116f9e4f3f164a80", "29ebedae4e4f2d978bdb0c7ffcbcc487b5cbb62d569b32ad7d9f6f85ed357d8e", "b74af7c9536a4b85a004aa2ab42ee3ab72ff841a5c83d0dac09aa9ca2a45c973", "c85e75ca37ce6704e85fb1ff6aaa2fcd1ff7528db00ff775ce50d41b2c655619", "7acef9294167376b3a36f16fe0f7263073fe5d2e5d5641f2b8667c882097e7d1", "c9722674bc6673c6bd39778dfec80b475fbf3c7d1e61b93f3afa43468baddb79", "4b9f0e7bc0d235628e3c28d7bd7ca4e6a0e2acb2650fa485b1bd0338bebb1fe8", "d54169e33c5c31117acbce60abee32ea0073322d2b9a82fd85b4fa01f417f0e5", "c2ef870ab4c917867b3c87e212adc39eeccad911ce12a6983484c711238be0fa", "85d41f51206c3292588379b8e53bc217ccc3787b75364689ed862640d6a06971", "d3e63942f67caddf06840262f850b7d0307a34f24434c0429bb5d28bd9645493", "c75b7b20c90f1f42cdbd4188f2ce0e8698637b14279c7ffc62f127fb9b82d213", "863f4b9e2bf2ff52577c12f0e944a22c644cd8f3c840a4fd2313eba9e9d9884d", "8aa213a0b073e9b12b31d9a4ad57ed6481d2782586e34f5e6555eea2ed5992ed", "d755211ed9baa7b5c6321b0a853e1bbe5832dc1340f9a3eabe477f6c677a9869", "e6a9be9a42be864851646bd884c56d618109e2f430205c4a51bc8f8a35eafa3e", "ee2f25c74931cc416e571bead2e33f30297b9db19e97386fe00f50bc79144f65", "e7e0d7dfb3227382a78938fc58ebed47e676a1e502fa6c75801dd9be3accb186", "d6f73f1a3c9e719171087e55dcdc3c06039313b280d8bc972cced58a33827135", "04d9b51c20c921cf765e6fbf983a214d470e6353af23ba32a96f60af0b1775ec", "daddef1be45328e0b03b7bacfb4106f85910bb2f82fe376d51215a649f77ece2", "13311f8c81059fd11ef32cd7fae7dbd79e67116f0d1d329219f27939e78f70ee", "0b9b306db56def963dceae2b341365938340a21087edbf59bee388d3f3c6797c", "3f79e58559a5bd1f71151a7c1bbca94ad455941e5592584a73265d58d5c6943d", "f60001b8c8a5f8fd91b93d083a0ce69e765253dbde34f1663509351bb2608e5b", "5f6123bf376d91ab7d472670a3bc36d01134f05a55c7e883d4d6b370d80d68ef", "26f5096fa408c5fa35047b3d67f53f38d5e7e5fade77852d361137482f88878b", "e6b22cc0e1d77189b7e9c5fa284ddc446b523bd73f07e0ed973cd1919573d45d", "a15f6c9c1167b369ab1d0486dc40d2476bf4890d72580efe29fd98e89f9381f2", "7c78407b52cf58a827bc43504b56450e2d0b0b3ea01b35ead87c5effdeb6d28e", "83a9387f166684413090dc493cd6ee24dcdb68eac782987a47ad89a765323521", "721d79c756a64625abcfeb2245c2e93c7a5a562dce3f0c90b1d80b92f50d58bf", "0183d38c3582491dddbaeaf9b287f22545548ab2f8ec705a07e73daa8f5e85d1", "a2e0d6d739273ba135c78fcb8a9c7ed5ce9b5eaa5ada3b9f7ee7b43c8476b1a7", "bb003a458832f8b33229eb29b40c13c6a82219e4b5bf3639f9b366d8d292c0da", "dc62f555dffe21421177766b41cec13084b3f0d8b10de2c388a2a1bd4b4fc74e", "d69c046b8379157b43bccdf4e4121615078ffddd96a9a98340bcc40e24a1ee16", "3f3d34fb3f371d74def4f4a052ba86ac6a379b227f4862964477d81828d6fdb4", "f99b3430a3e5f4556b7cd0ec21e8a5adb2b85c3a51e8ea15f4949b34d7721c17", "2e8da6692b67b4578fea94c390c814bc134f33ac85976a8dadabbc38575fa91f", "d9a45884f68ebab9037000f0d8145299d02928f92e6165f283d907834a74734c", "d60ad4a48f091b149ee5c0470ef7fe3561f5da214d362cd14a4b9cb0f409a931", "3f834e0bf4dbb576e88a7dce3c2309d42941fdc63049a01367c6a8dc6f865010", "82ede91189f47c9fc00f9716bd85b1283570f800a7a1c65862a8cee4d5573144", "137bcbb6dc30b3e8472166ea1cce952c4f6e9edf89a21832118ffe5f5d0595c9", "d79dbf17affc6c8baf347ffd1fa43f2780864d41e4e9415a5dc43f1855ce211c", "e5217879d6c231cb443f822be69914aa68ff42678fb0a274d28c8e5f273a42df", "66db45d91c6f6775a1641477c55380393d8b8c820610ca2555c9b0e4ce098e36", "2b646718100ff29ac063e4dc7a850cc908ed938576e98f1e7d6e2c60effa7371", "d7d9c01b69a938bf0885c40e42c7cb4f1cd82aedba613279365e7bd5b1c96312", "8e46fcb7c1d93fa97aa25c7562d16fcb51410cb9fa25c0feb2e6dca73bbc729c", "cff681413e074960997b426ba8d7811c53999f549b29590db09e0ef93cac8d3f", "022ce172b92f4850f632f7e3870f6bf37d58c3e69830f1ec0a2d6941e74f80fb", "3c38825b93a0a8879cd526948244180aefbb84d8db709b11206fe3070e62c1ac", "852af25f15b0257b6e66424e048107ce3047bd7b8471ae6bb4ef70c815562007", "2ffdd7d2db8690dee859dda12fabcca2733816fd594f458c80ae29f213c32f1d", "e839f6f9b58fcc06629eab78fbfacdbf5e55680f2e3b2fb9fd61afcb46c605ca", "4f16b469d32c942ce3069efd2f072b0143cd506752a6c3b441667788e2e4b57a", "bfea160f48778d279f73528f4c38713f852262ddbafe6341d87936082cf19506", "de9ebe9a153083588d5365fef9d3594487073daf35d29e27d6171f351f014b12", "ac542dfce9f3a2e747963817adb381260b0cb6ca57152699569db67d5e9315b0", "3d3323a46668b6521931fc25f7105106136d33391548e4c4f7ce5cc2ca00d343", "c9550b9f3e7fa605d420e811c4dc8234eda74e879b598bae1fcb4db47e9136a4", "c04b759feb949adce98578903a43dadf942d2d5a674addc4c033f3fcabe463f9", "44002924d77caad1855d1eb2638f0d38d2f22e88c80669609510560c0e89a260", "0b1c05564e8355909ce01b0245250944027105e93b33c7d1fbf5fb24432f257d", "d000a52bcf16b7e0d038eb9ba32a4c3e8823cec2500f88a2e6804068b39246ea", "6648246559ad834c3d699b8386f68c23db199165e80a52dee08382c2a1c611b3", "2b327b430091b81ee9849c640a7478f94fa3349e659c9069555eb490c3efdcb5", "5c946cb2fd5ce01d7a8823484cf33edb5967c586e9c11410f04dd774a21f96dc", "cc7434824099fd239c178e50d923050957099684b28b231f2f555a58a83c156c", "f1adf5a364d3a20caa78e93e92fc28d2e48eb6e71e4e8585a758afa3a3aaea52", "4dc16bf70a91ecfabd8bf27dd2c28b0abc6e08b31bfdbf28c842cec78637526b", "091bbc77a2c5eb86cadb30d824a4f8855f3c082d0d6e55ed6d8ab3476144e3f6", "d66cfa8cf90e33f316e5e4e2bd96df276d607ef2a01f6e4f5168119ae87277b4", "82d638e489d64dfd7b86bb4cdfb48207dc953cc953dc457596cdc68d0b94890e", "a92da997512baa3e7f9ca73933dbef8ff9d19941dc3f87081537050c0c3aad9a", "854237398775c86f8b0bcd927600657464595eb4aa9656afb937bea9edf3815e"];
+var HASH_SET = {};
+VALID_HASHES.forEach(function (h) { HASH_SET[h] = true; });
+
+/* ---- SHA-256：优先 Web Crypto，带纯 JS 兜底 ---- */
+function sha256js(ascii) {
+        function rr(v, a) { return (v >>> a) | (v << (32 - a)); }
+        var maxWord = Math.pow(2, 32), i, j, result = "";
+        var words = [], asciiBitLength = ascii.length * 8;
+        var hash = sha256js.h = sha256js.h || [], k = sha256js.k = sha256js.k || [];
+        var primeCounter = k.length, isComposite = {};
+        for (var candidate = 2; primeCounter < 64; candidate++) {
+          if (!isComposite[candidate]) {
+            for (i = 0; i < 313; i += candidate) { isComposite[i] = candidate; }
+            hash[primeCounter] = (Math.pow(candidate, 0.5) * maxWord) | 0;
+            k[primeCounter++] = (Math.pow(candidate, 1 / 3) * maxWord) | 0;
+          }
+        }
+        ascii += "\x80";
+        while (ascii.length % 64 - 56) ascii += "\x00";
+        for (i = 0; i < ascii.length; i++) {
+          j = ascii.charCodeAt(i);
+          if (j >> 8) return sha256js(unescape(encodeURIComponent(ascii)));
+          words[i >> 2] |= j << ((3 - i) % 4) * 8;
+        }
+        words[words.length] = ((asciiBitLength / maxWord) | 0);
+        words[words.length] = asciiBitLength;
+        for (j = 0; j < words.length;) {
+          var w = words.slice(j, j += 16), oldHash = hash;
+          hash = hash.slice(0, 8);
+          for (i = 0; i < 64; i++) {
+            var w15 = w[i - 15], w2 = w[i - 2];
+            var a = hash[0], e = hash[4];
+            var temp1 = hash[7]
+              + (rr(e, 6) ^ rr(e, 11) ^ rr(e, 25))
+              + ((e & hash[5]) ^ ((~e) & hash[6]))
+              + k[i]
+              + (w[i] = (i < 16) ? w[i] : (
+                  w[i - 16]
+                  + (rr(w15, 7) ^ rr(w15, 18) ^ (w15 >>> 3))
+                  + w[i - 7]
+                  + (rr(w2, 17) ^ rr(w2, 19) ^ (w2 >>> 10))
+                ) | 0);
+            var temp2 = (rr(a, 2) ^ rr(a, 13) ^ rr(a, 22))
+              + ((a & hash[1]) ^ (a & hash[2]) ^ (hash[1] & hash[2]));
+            hash = [(temp1 + temp2) | 0].concat(hash);
+            hash[4] = (hash[4] + temp1) | 0;
+          }
+          for (i = 0; i < 8; i++) { hash[i] = (hash[i] + oldHash[i]) | 0; }
+        }
+        for (i = 0; i < 8; i++) {
+          for (j = 3; j + 1; j--) {
+            var b = (hash[i] >> (j * 8)) & 255;
+            result += ((b < 16) ? "0" : "") + b.toString(16);
+          }
+        }
+        return result;
+      }
+      function sha256Hex(str) {
+        if (window.crypto && crypto.subtle && window.TextEncoder) {
+          var data = new TextEncoder().encode(str);
+          return crypto.subtle.digest("SHA-256", data).then(function (buf) {
+            var bytes = new Uint8Array(buf), hex = "";
+            for (var i = 0; i < bytes.length; i++) hex += ("0" + bytes[i].toString(16)).slice(-2);
+            return hex;
+          }).catch(function () { return sha256js(str); });
+        }
+        return Promise.resolve(sha256js(str));
+      }
+/* ================= 授权门逻辑 ================= */
+var gate = document.getElementById("gate");
+var app = document.getElementById("app");
+var codeInput = document.getElementById("codeInput");
+var gateErr = document.getElementById("gateErr");
+var gateForm = document.getElementById("gateForm");
+function showApp() { gate.classList.add("off"); app.classList.add("on"); window.scrollTo(0, 0); }
+function storedHash() { try { return localStorage.getItem("ipq_activated_hash") || ""; } catch (e) { return ""; } }
+if (HASH_SET[storedHash()]) { showApp(); }
+codeInput.addEventListener("input", function () {
+  gateErr.classList.remove("show");
+  codeInput.classList.remove("err");
+  var raw = codeInput.value.toUpperCase().replace(/[^A-Z0-9]/g, "");
+  if (raw.indexOf("IP") === 0) raw = raw.slice(2);
+  raw = raw.slice(0, 12);
+  var parts = [];
+  for (var i = 0; i < raw.length; i += 4) parts.push(raw.slice(i, i + 4));
+  codeInput.value = raw ? ("IP-" + parts.join("-")) : (codeInput.value ? "IP-" : "");
+});
+gateForm.addEventListener("submit", function (ev) {
+  ev.preventDefault();
+  var code = codeInput.value.trim().toUpperCase();
+  var btn = document.getElementById("activateBtn");
+  btn.disabled = true; btn.textContent = "验证中…";
+  sha256Hex(code).then(function (hex) {
+    btn.disabled = false; btn.textContent = "激活并进入";
+    if (HASH_SET[hex]) {
+      try { localStorage.setItem("ipq_activated_hash", hex); } catch (e) {}
+      showApp();
+    } else {
+      gateErr.classList.add("show");
+      codeInput.classList.add("err");
+      codeInput.focus(); codeInput.select();
+    }
+  });
+});
+</script>
+</body>
+</html>
