@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>批量IP查询工具 - IP归属地查询 IP延迟测试 批量查IP 住宅IP机房IP识别 代理IP批量检测</title>
+<meta name="description" content="批量IP查询工具：一批IP粘贴进来，一张表出中文国家、地区城市、运营商、ASN、类型（住宅宽带/机房/移动网络）和国内延迟（国内节点真实ping），不限20个，可导出CSV。">
+<style>
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",Arial,sans-serif;background:#f2f4f7;color:#17202a}
+.wrap{max-width:640px;margin:0 auto;padding:28px 16px 48px}
+h1{font-size:30px;margin:8px 0 4px}
+.sub{color:#5b6b7c;font-size:16px;line-height:1.7}
+.card{background:#fff;border-radius:16px;padding:18px;box-shadow:0 1px 4px rgba(20,40,60,.08);margin-top:14px;line-height:1.9;font-size:15px}
+.btn{display:block;text-align:center;background:#1677ff;color:#fff;text-decoration:none;font-weight:800;font-size:18px;padding:14px;border-radius:12px;margin-top:16px}
+.price{color:#c02727;font-weight:800;font-size:20px}
+.dim{color:#6b7684;font-size:13px;line-height:1.8}
+ul{margin:6px 0;padding-left:20px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>批量IP查询工具</h1>
+<div class="sub">批量查IP · IP归属地查询 · IP延迟测试 · 住宅IP / 机房IP识别 · 代理IP批量检测</div>
+<div class="card">
+<b>它能干什么</b>
+<ul>
+<li>一批 IP 粘贴进来，一张表出：中文国家、地区/城市、ISP 运营商、ASN、类型（疑似住宅宽带 / 机房云主机 / 移动网络）</li>
+<li>带<b>国内延迟实测</b>：从国内 3 个节点对每个 IP 发真实 ping，给出最快节点的毫秒数和探针城市——看节点离国内远不远，一眼有数</li>
+<li>不限 20 个（免费小工具常见的上限），查完一键导出 CSV 存档</li>
+<li>打开网页就能用，手机电脑都行，不用装软件、不用注册账号</li>
+</ul>
+<b>怎么用</b>
+<div>购买后你会收到：本页链接 + 一个专属授权码（格式 IP-XXXX-XXXX-XXXX）。打开工具输入授权码激活，即可长期使用。售价 <span class="price">¥88</span>。</div>
+<a class="btn" href="app.html">打开工具（需授权码）</a>
+</div>
+<div class="card">
+<b>购买 / 补码</b>
+<div>联系卖家邮箱：<a href="mailto:a7758658a@gmail.com">a7758658a@gmail.com</a></div>
+<div class="dim">说明：归属数据来自公开 IP 情报接口（ipwho.is），延迟来自 Globalping 全球探针网络的国内节点实测；类型为按运营商与网络特征的启发式判断，仅供参考，不构成风控结论。单个 IP 的精细风控评分请配合专业风控查询站使用。本工具为效率工具，请用于自有节点/线路的运维与检测等合规用途。</div>
+</div>
+</div>
+<!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "429911ef60284a6eb6ea1c77e005c26e"}'></script><!-- End Cloudflare Web Analytics -->
+<!-- lo7-visit-ping -->
+<script>
+(function () {
+  try {
+    var qs = new URLSearchParams(window.location.search);
+    if (qs.get('noping') === '1') { try { window.localStorage.setItem('lo7_noping', '1'); } catch (e) {} return; }
+    var muted = false, seen = false, seenKey = 'lo7_visit_pinged:' + window.location.pathname;
+    try { muted = window.localStorage.getItem('lo7_noping') === '1'; } catch (e) {}
+    try { seen = window.sessionStorage.getItem(seenKey) === '1'; } catch (e) {}
+    if (muted || seen) return;
+    try { window.sessionStorage.setItem(seenKey, '1'); } catch (e) {}
+    var title = "访问：GitHub主站 批量IP查询";
+    var body = '页面路径：' + window.location.pathname + (document.referrer ? '\n来源：' + document.referrer : '');
+    var url = 'https://ntfy.sh/lo7-visits-pkpns2tgb5zh910y7p7frkjm4nma?title=' + encodeURIComponent(title);
+    var sent = false;
+    if (navigator.sendBeacon) { try { sent = navigator.sendBeacon(url, new Blob([body], { type: 'text/plain;charset=UTF-8' })); } catch (e) {} }
+    if (!sent && window.fetch) { try { window.fetch(url, { method: 'POST', body: body, mode: 'no-cors', keepalive: true, cache: 'no-store' }).catch(function () {}); } catch (e) {} }
+  } catch (e) {}
+})();
+</script>
+</body>
+</html>
